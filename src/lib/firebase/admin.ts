@@ -1,6 +1,7 @@
 import { applicationDefault, getApps, initializeApp } from "firebase-admin/app";
 import { getAuth, type DecodedIdToken } from "firebase-admin/auth";
 import { FieldValue, getFirestore } from "firebase-admin/firestore";
+import type { LocalAuditAnswers } from "@/lib/local-audit";
 
 function getFirebaseAdminApp() {
   const projectId = process.env.FIREBASE_PROJECT_ID;
@@ -73,6 +74,8 @@ export async function getCustomerDashboardData(uid: string) {
   const profileData = userSnapshot.data() ?? {};
   const businessesSnapshot = await db.collection("users").doc(uid)
     .collection("businesses").orderBy("createdAt", "desc").get();
+  const auditsSnapshot = await db.collection("users").doc(uid)
+    .collection("auditReports").orderBy("createdAt", "desc").limit(6).get();
 
   return {
     profile: {
@@ -97,7 +100,67 @@ export async function getCustomerDashboardData(uid: string) {
         serviceArea: data.serviceArea ?? "",
       };
     }),
+    auditReports: auditsSnapshot.docs.map(document => {
+      const data = document.data();
+      const createdAt = data.createdAt?.toDate?.();
+      return {
+        id: document.id,
+        businessId: data.businessId,
+        businessName: data.businessName,
+        score: data.score,
+        createdAt: createdAt instanceof Date ? createdAt.toISOString() : null,
+      };
+    }),
   };
+}
+
+export async function getCustomerBusiness(uid: string, businessId: string) {
+  const snapshot = await getDatabase().collection("users").doc(uid)
+    .collection("businesses").doc(businessId).get();
+  if (!snapshot.exists) return null;
+  const data = snapshot.data() ?? {};
+  return {
+    id: snapshot.id,
+    businessName: typeof data.businessName === "string" ? data.businessName : "Business",
+    profileUrl: typeof data.profileUrl === "string" ? data.profileUrl : "",
+    location: typeof data.location === "string" ? data.location : "",
+    websiteUrl: typeof data.websiteUrl === "string" ? data.websiteUrl : "",
+  };
+}
+
+export async function createCustomerAudit(uid: string, businessId: string, input: {
+  answers: LocalAuditAnswers;
+  score: number;
+  completed: number;
+  total: number;
+  recommendations: Array<{
+    id: string;
+    priority: string;
+    title: string;
+    action: string;
+    status: string;
+  }>;
+}) {
+  const businessRef = getDatabase().collection("users").doc(uid)
+    .collection("businesses").doc(businessId);
+  const businessSnapshot = await businessRef.get();
+  if (!businessSnapshot.exists) return null;
+  const business = businessSnapshot.data() ?? {};
+  const reportRef = getDatabase().collection("users").doc(uid).collection("auditReports").doc();
+  await reportRef.create({
+    businessId,
+    businessName: business.businessName ?? "Business",
+    profileUrl: business.profileUrl ?? "",
+    location: business.location ?? "",
+    answers: input.answers,
+    score: input.score,
+    completed: input.completed,
+    total: input.total,
+    recommendations: input.recommendations,
+    dataSource: "customer-self-check",
+    createdAt: FieldValue.serverTimestamp(),
+  });
+  return reportRef.id;
 }
 
 export async function createCustomerBusiness(uid: string, input: {
