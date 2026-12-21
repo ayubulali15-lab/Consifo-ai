@@ -3,7 +3,7 @@ import { getAuth, type DecodedIdToken } from "firebase-admin/auth";
 import { FieldValue, getFirestore } from "firebase-admin/firestore";
 
 function getFirebaseAdminApp() {
-  const projectId = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
+  const projectId = process.env.FIREBASE_PROJECT_ID;
   if (!projectId) throw new Error("Firebase project ID is not configured.");
 
   return getApps()[0] ?? initializeApp({

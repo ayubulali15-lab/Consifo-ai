@@ -1,4 +1,8 @@
 env:
+  - variable: FIREBASE_PROJECT_ID
+    value: "consifo-ai"
+    availability:
+      - RUNTIME
   - variable: NEXT_PUBLIC_FIREBASE_API_KEY
     value: "AIzaSyDZw_oRwQGJD04C5Wut5Ev8w6DS3FPa0aQ"
     availability:
