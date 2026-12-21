@@ -1,0 +1,91 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isVerifiedOwner(userId) {
+      return request.auth != null
+        && request.auth.uid == userId
+        && request.auth.token.email_verified == true;
+    }
+
+    function isSuperAdmin() {
+      return request.auth != null && request.auth.token.superAdmin == true;
+    }
+
+    function validBusiness() {
+      return request.resource.data.keys().hasAll([
+          'businessName', 'profileUrl', 'location', 'targetKeywords',
+          'serviceArea', 'createdAt', 'updatedAt', 'auditStatus'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'businessName', 'profileUrl', 'location', 'websiteUrl',
+          'targetKeywords', 'serviceArea', 'createdAt', 'updatedAt', 'auditStatus'
+        ])
+        && request.resource.data.businessName is string
+        && request.resource.data.businessName.size() >= 2
+        && request.resource.data.businessName.size() <= 120
+        && request.resource.data.profileUrl is string
+        && request.resource.data.profileUrl.size() <= 2048
+        && request.resource.data.location is string
+        && request.resource.data.location.size() >= 2
+        && request.resource.data.location.size() <= 160
+        && request.resource.data.createdAt is timestamp
+        && request.resource.data.updatedAt is timestamp
+        && (!('websiteUrl' in request.resource.data)
+          || (request.resource.data.websiteUrl is string
+            && request.resource.data.websiteUrl.size() <= 2048))
+        && request.resource.data.targetKeywords is list
+        && request.resource.data.targetKeywords.size() <= 20
+        && request.resource.data.serviceArea is string
+        && request.resource.data.serviceArea.size() <= 240
+        && request.resource.data.auditStatus == 'integration_required';
+    }
+
+    match /users/{userId} {
+      allow get: if isVerifiedOwner(userId) || isSuperAdmin();
+      allow list, create, update, delete: if false;
+
+      match /businesses/{businessId} {
+        allow get, list: if isVerifiedOwner(userId) || isSuperAdmin();
+        allow create: if isVerifiedOwner(userId) && validBusiness();
+        allow update: if isVerifiedOwner(userId)
+          && validBusiness()
+          && request.resource.data.createdAt == resource.data.createdAt;
+        allow delete: if false;
+      }
+
+      match /auditReports/{reportId} {
+        allow read: if isVerifiedOwner(userId) || isSuperAdmin();
+        allow write: if false;
+      }
+
+      match /seoReports/{reportId} {
+        allow read: if isVerifiedOwner(userId) || isSuperAdmin();
+        allow write: if false;
+      }
+
+      match /competitorReports/{reportId} {
+        allow read: if isVerifiedOwner(userId) || isSuperAdmin();
+        allow write: if false;
+      }
+
+      match /subscriptions/{subscriptionId} {
+        allow read: if isVerifiedOwner(userId) || isSuperAdmin();
+        allow write: if false;
+      }
+
+      match /usage/{usageId} {
+        allow read: if isVerifiedOwner(userId) || isSuperAdmin();
+        allow write: if false;
+      }
+
+      match /activity/{activityId} {
+        allow read: if isVerifiedOwner(userId) || isSuperAdmin();
+        allow write: if false;
+      }
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
