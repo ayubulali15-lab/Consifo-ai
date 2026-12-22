@@ -1,145 +1,77 @@
 "use client";
 
-import Link from "next/link";
 import { useState, type FormEvent } from "react";
-import { localProfileCriteria, type LocalAuditAnswer, type LocalAuditAnswers } from "@/lib/local-audit";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 
-type Business = {
-  id: string;
-  businessName: string;
-  profileUrl: string;
-  location: string;
-  websiteUrl: string;
-};
-
-type AuditReport = {
-  id: string;
-  score: number;
-  completed: number;
-  total: number;
-  recommendations: Array<{
-    id: string;
-    priority: string;
-    title: string;
-    action: string;
-    status: string;
-  }>;
-};
-
-type FormAnswers = Record<(typeof localProfileCriteria)[number]["id"], LocalAuditAnswer | "">;
-
-const emptyAnswers = Object.fromEntries(localProfileCriteria.map(item => [item.id, ""])) as FormAnswers;
-
-export function AuditForm({ business }: { business: Business }) {
-  const [answers, setAnswers] = useState<FormAnswers>(emptyAnswers);
-  const [report, setReport] = useState<AuditReport | null>(null);
-  const [busy, setBusy] = useState(false);
+export function AuditForm({ business }: { business: { id: string; profileUrl?: string | null } }) {
+  const router = useRouter();
+  const [profileUrl, setProfileUrl] = useState(business.profileUrl ?? "");
+  const [consent, setConsent] = useState(false);
+  const [running, setRunning] = useState(false);
+  const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
-  async function runAudit(event: FormEvent<HTMLFormElement>) {
+  async function startAudit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
-    setReport(null);
-    setBusy(true);
+    setMessage("Audit request start ho raha hai…");
+    setRunning(true);
+    const auditId = crypto.randomUUID();
     try {
-      const completeAnswers = Object.fromEntries(
-        localProfileCriteria.map(item => [item.id, answers[item.id]]),
-      ) as LocalAuditAnswers;
       const response = await fetch(`/api/dashboard/businesses/${encodeURIComponent(business.id)}/audit`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ answers: completeAnswers }),
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ auditId, profileUrl, freeTierAiConsent: consent }),
       });
-      const result = await response.json() as AuditReport & { error?: string };
-      if (!response.ok) throw new Error(result.error ?? "Audit save nahi hua. Dobara try karein.");
-      setReport(result);
+      const contentType = response.headers.get("content-type") ?? "";
+      if (contentType.includes("application/json")) {
+        const result = await response.json() as { error?: string; status?: string; auditId?: string };
+        if (!response.ok) throw new Error(result.error ?? "Audit start nahi ho paya.");
+        router.push(`/dashboard/audits/${encodeURIComponent(result.auditId ?? auditId)}`);
+        return;
+      }
+      if (!response.ok || !response.body) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(data.error ?? "Audit start nahi ho paya.");
+      }
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let pending = "";
+      while (true) {
+        const { value, done } = await reader.read();
+        pending += decoder.decode(value, { stream: !done });
+        const lines = pending.split("\n"); pending = lines.pop() ?? "";
+        for (const line of lines) {
+          if (!line.trim()) continue;
+          const item = JSON.parse(line) as { type?: string; stage?: string; message?: string; auditId?: string };
+          if (item.message) setMessage(item.message);
+          if (item.type === "complete" || item.type === "incomplete") {
+            router.push(`/dashboard/audits/${encodeURIComponent(item.auditId ?? auditId)}`);
+            return;
+          }
+          if (item.type === "error") throw new Error(item.message ?? "Audit fail hua.");
+        }
+        if (done) break;
+      }
+      router.push(`/dashboard/audits/${encodeURIComponent(auditId)}`);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Audit save nahi hua. Connection check karein.");
-    } finally {
-      setBusy(false);
+      setError(caught instanceof Error ? caught.message : "Audit fail hua.");
+      setRunning(false);
     }
   }
 
   return <main className="dashboard-page">
-    <header className="dashboard-header">
-      <Link className="auth-brand" href="/">
-        <span className="brand-mark">c<span>✦</span></span><span>consifo<span>.ai</span></span>
-      </Link>
-      <Link className="audit-back-link" href="/dashboard">← Dashboard</Link>
-    </header>
-
-    <div className="dashboard-content audit-page-content">
-      <section className="audit-intro">
-        <span className="eyebrow">GUIDED GOOGLE BUSINESS PROFILE CHECK</span>
-        <h1>{business.businessName} profile audit</h1>
-        <p>{business.location}{business.websiteUrl ? ` · ${business.websiteUrl}` : ""}</p>
-        <a href={business.profileUrl} target="_blank" rel="noreferrer">Google profile khol kar details compare karein ↗</a>
-      </section>
-
-      <div className="audit-data-note" role="note">
-        <b>Data source: aapke answers</b>
-        <span>Consifo AI abhi aapka Google profile automatically read nahi kar raha. Har item ko profile se check karke mark karein. Yeh checklist coverage hai, Google ka score ya ranking nahi.</span>
-      </div>
-
-      <form className="audit-check-form" onSubmit={runAudit}>
-        <div className="audit-form-heading">
-          <div><span className="eyebrow">PROFILE COMPLETENESS</span><h2>Har item ko verify karein</h2></div>
-          <span>{localProfileCriteria.length} checks</span>
-        </div>
-        <div className="audit-criteria-list">
-          {localProfileCriteria.map((item, index) => (
-            <label className="audit-criterion" key={item.id}>
-              <span className="audit-criterion-number">{String(index + 1).padStart(2, "0")}</span>
-              <span className="audit-criterion-copy"><b>{item.title}</b><small>{item.help}</small></span>
-              <select
-                required
-                aria-label={`${item.title} status`}
-                value={answers[item.id]}
-                onChange={event => setAnswers(current => ({ ...current, [item.id]: event.target.value as LocalAuditAnswer | "" }))}
-              >
-                <option value="">Select status</option>
-                <option value="done">Complete</option>
-                <option value="missing">Missing / needs work</option>
-                <option value="unsure">Not sure</option>
-              </select>
-            </label>
-          ))}
-        </div>
-        {error && <p className="form-error" role="alert">{error}</p>}
-        <div className="audit-submit-row">
-          <p>Score sirf complete marked items se calculate hoga. “Not sure” ko missing maana jayega jab tak verify na ho.</p>
-          <button className="button" disabled={busy}>{busy ? "Checking…" : "Create my audit report"}</button>
-        </div>
-      </form>
-
-      {report && <section className="audit-result" aria-live="polite">
-        <div className="audit-result-heading">
-          <div><span className="eyebrow">SAVED SELF-CHECK REPORT</span><h2>Aapka profile setup checklist</h2></div>
-          <div className="audit-result-score"><strong>{report.score}</strong><span>/ 100</span></div>
-        </div>
-        <p className="audit-result-explainer">{report.completed} of {report.total} profile checks complete. Yeh Consifo checklist result hai; Google ranking, official profile score ya placement guarantee nahi.</p>
-        {report.recommendations.length === 0 ? <div className="audit-all-done"><b>Checklist ke sabhi items complete mark hue.</b><span>Profile ko Google mein independently verify karein. Local visibility relevance, distance aur prominence par bhi depend karti hai.</span></div> : <div className="audit-recommendations">
-          <h3>Ab kya sudharein</h3>
-          {report.recommendations.map(item => <article className="audit-recommendation" key={item.id}><span className={item.priority === "High" ? "audit-priority high" : "audit-priority"}>{item.priority}</span><div><b>{item.title}</b><p>{item.action}</p></div></article>)}
-        </div>}
-      </section>}
-
-      <section className="audit-organic-guide">
-        <span className="eyebrow">ORGANIC WEBSITE SEO · PROFILE SE DATA ALAG</span>
-        <h2>Organic SEO ka matlab kya hai?</h2>
-        <p>Organic SEO aapki website ko unpaid Google Search results mein samajhne aur dhoondhne layak banane ke kaam ko kehte hain. Yeh Business Profile/Maps performance se alag data hai.</p>
-        <div className="audit-guide-grid">
-          <article><b>Basic website checks</b><span>Working HTTPS website, clear page title, useful service content, mobile-friendly pages aur crawl/index access check karein.</span></article>
-          <article><b>Clicks, impressions, queries</b><span>Yeh actual numbers Google Search Console property authorization ke baad hi milenge. Is report mein koi Search Console number nahi banaya gaya.</span></article>
-          <article><b>Local visibility</b><span>Google local results relevance, distance aur prominence jaise factors par depend karte hain. Location badalne se results badal sakte hain.</span></article>
-        </div>
-        <div className="audit-guide-links">
-          <a href="https://search.google.com/search-console" target="_blank" rel="noreferrer">Google Search Console kholein ↗</a>
-          <a href="https://support.google.com/business/answer/7091" target="_blank" rel="noreferrer">Google ke local ranking tips ↗</a>
-        </div>
-      </section>
-
-      <p className="audit-final-note">Yeh check profile ko genuine/fake declare nahi karta, Google Maps scrape nahi karta, aur “100/100” ko Google ranking guarantee nahi maanta.</p>
+    <header className="dashboard-header"><Link className="auth-brand" href="/">Consifo AI</Link><nav className="customer-nav"><Link href="/dashboard">Dashboard</Link><Link href="/dashboard#audits">Audit history</Link></nav></header>
+    <div className="dashboard-content">
+      <section className="dashboard-welcome"><div><span className="eyebrow">AUTOMATED GBP AUDIT</span><h1>Google Business Profile check</h1><p>Sirf apna Google Business Profile ya Google Maps share URL paste karein. Hum Google Maps ko scrape nahi karte.</p></div></section>
+      <section className="dashboard-section"><form className="business-form" onSubmit={startAudit}>
+        <label>Google Business Profile URL<input required type="url" value={profileUrl} onChange={event => setProfileUrl(event.target.value)} placeholder="https://maps.app.goo.gl/…" autoComplete="url"/></label>
+        <div className="audit-data-note"><b>GBP data ki seema</b><span>Official GBP API aur aapki Google authorization abhi connected nahi hai. Isliye private profile details, review replies, rankings aur competitor data “Unavailable” dikh sakte hain. Public profile data ko hum scrape nahi karenge.</span></div>
+        <div className="audit-data-note"><b>Gemini Free Tier data notice</b><span>Google ke <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noreferrer">Free Tier terms</a> ke mutabik prompts aur responses Google products improve karne ke liye use ho sakte hain aur human reviewers unhe dekh sakte hain. Sensitive customer data submit na karein. Consifo AI sirf generic SEO check labels aur recommendations Gemini ko bhejta hai—business identity, URLs, page content, phone ya email nahi. Paid services aur Search grounding use nahi hote.</span><label className="audit-consent"><input type="checkbox" required checked={consent} onChange={event => setConsent(event.target.checked)}/> Main notice samajh kar Gemini Free Tier analysis ki permission deta/deti hoon.</label></div>
+        {error && <p className="auth-feedback auth-error" role="alert">{error}</p>}
+        {message && <p className="audit-progress" role="status" aria-live="polite">{running ? "◌ " : ""}{message}</p>}
+        <div className="business-form-actions"><button className="button button-primary" type="submit" disabled={running}>{running ? "Audit chal raha hai…" : "Start automatic audit"}</button><a className="button button-outline" href="/dashboard">Cancel</a></div>
+      </form></section>
     </div>
   </main>;
 }

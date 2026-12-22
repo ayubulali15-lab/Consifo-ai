@@ -17,5 +17,5 @@ export default async function DashboardPage() {
     redirect("/login?reason=session-expired");
   }
 
-  return <CustomerDashboard profile={data.profile} businesses={data.businesses} auditReports={data.auditReports}/>;
+  return <CustomerDashboard profile={data.profile} auditReports={data.auditReports} auditUsage={data.auditUsage}/>;
 }

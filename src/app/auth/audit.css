@@ -43,6 +43,14 @@
 .audit-guide-grid b{color:#39445d;font-size:10px}
 .audit-guide-grid span{margin-top:6px;color:#80899b;font-size:9px;line-height:1.65}
 .audit-guide-links{display:flex;flex-wrap:wrap;gap:16px}
+.audit-consent{display:flex!important;grid-template-columns:auto 1fr;align-items:flex-start;gap:9px!important;margin:12px 0 0;color:#526078;font-size:10px;line-height:1.6;font-weight:600}
+.audit-consent input{width:16px;height:16px;flex:0 0 16px;margin:1px 0;accent-color:#6f55df}
+.audit-progress{padding:12px;border-radius:8px;background:#f4f2ff;color:#4c418c;font-size:11px;line-height:1.6}
+.gbp-availability-list{margin-top:14px;border:1px solid #edf0f5;border-radius:9px;overflow:hidden}
+.gbp-availability-list>div{padding:10px 12px;display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid #edf0f5;font-size:10px}
+.gbp-availability-list>div:last-child{border-bottom:0}
+.gbp-availability-list b{color:#46516a}
+.gbp-availability-list span{color:#81899a}
 .audit-guide-links a{margin-top:15px}
 .audit-final-note{margin:13px 0 0;color:#848da0;font-size:9px;line-height:1.6}
 .audit-history-list{display:grid;margin-top:14px}
@@ -53,4 +61,13 @@
 .audit-history-item b{color:#35405a;font-size:10px}
 .audit-history-item small{margin-top:4px;color:#858ea1;font-size:8px}
 .audit-history-item>a{color:#7055d8;font-size:9px;font-weight:750;text-decoration:none}
+.automatic-audit-launcher{margin-top:22px}
+.automatic-audit-launcher .dashboard-section-heading p{margin:7px 0 0;color:#788399;font-size:11px;line-height:1.6}
+.automatic-audit-launcher .business-form-actions{align-items:flex-start;flex-wrap:wrap}
+.automatic-audit-launcher .business-form-actions>span{max-width:300px}
+.audit-report-tabs{margin:18px 0;display:flex;gap:7px;overflow-x:auto;padding-bottom:5px}
+.audit-report-tabs button{flex:0 0 auto;padding:10px 13px;border:1px solid #e5e8f0;border-radius:8px;background:#fff;color:#6f7b91;font:inherit;font-size:10px;font-weight:700;cursor:pointer}
+.audit-report-tabs button.active{border-color:#7860d6;background:#f4f1ff;color:#5742ad}
+.audit-report-tabs button:focus-visible{outline:2px solid #8b76eb;outline-offset:2px}
+.dashboard-section .dashboard-data-grid{margin-top:16px}
 @media(max-width:650px){.audit-page-content{margin-top:22px}.audit-intro,.audit-check-form,.audit-result,.audit-organic-guide{padding:17px}.audit-intro h1{font-size:24px}.audit-criterion{grid-template-columns:30px minmax(0,1fr);gap:9px}.audit-criterion select{grid-column:2;width:100%}.audit-submit-row{align-items:stretch;flex-direction:column}.audit-submit-row .button{width:100%}.audit-guide-grid{grid-template-columns:1fr}.audit-form-heading h2,.audit-result-heading h2,.audit-organic-guide h2{font-size:17px}}

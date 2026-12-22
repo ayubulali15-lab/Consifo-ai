@@ -6,9 +6,11 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test": "node --experimental-strip-types --import ./tests/register-ts-loader.mjs --test tests/*.test.mjs"
   },
   "dependencies": {
+    "cheerio": "^1.2.0",
     "firebase": "^13.5.1",
     "firebase-admin": "^14.7.0",
     "next": "16.5.3",
